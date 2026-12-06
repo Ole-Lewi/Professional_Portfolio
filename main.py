@@ -1,15 +1,20 @@
 OFFLINE_MODE = False  # Change to True when offline
 
-import os
-from dotenv import load_dotenv
-from pathlib import Path
-import streamlit as st
 
-# Load environment variables
-load_dotenv()
-env_path = Path(__file__).parent / ".env"
-print("Looking for .env at:", env_path)
-print("File exists:", env_path.exists())
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load .env from the directory containing this script
+env_path = Path(__file__).resolve().parent / ".env"
+load_dotenv(dotenv_path=env_path, override=False)
+
+# LangSmith tracing configuration
+os.environ.setdefault("LANGSMITH_TRACING", "true")
+os.environ.setdefault("LANGSMITH_PROJECT", "Lynne")
+
+if not os.getenv("LANGSMITH_API_KEY"):
+    raise RuntimeError("LANGSMITH_API_KEY is missing from .env")
 
 # ─── LLM & Embeddings Setup ───────────────────────────────────────────────────
 if OFFLINE_MODE:
@@ -50,9 +55,9 @@ vectorstore = FAISS.load_local(
 )
 
 # ─── Modern Retrieval Chain (replaces RetrievalQA) ───────────────────────────
-from langchain.chains import ConversationalRetrievalChain
-from langchain.memory import ConversationBufferMemory
-from langchain.prompts import PromptTemplate
+from langchain_classic.chains import ConversationalRetrievalChain
+from langchain_classic.memory import ConversationBufferMemory
+from langchain_core.prompts import PromptTemplate
 
 custom_prompt = PromptTemplate(
     input_variables=["context", "question"],
@@ -82,6 +87,8 @@ Answer:
 """
 )
 
+import streamlit as st
+
 # Memory stored in Streamlit session state
 if "memory" not in st.session_state:
     st.session_state.memory = ConversationBufferMemory(
@@ -97,22 +104,27 @@ qa_chain = ConversationalRetrievalChain.from_llm(
     combine_docs_chain_kwargs={"prompt": custom_prompt},
     return_source_documents=False
 )
-# ─── Streamlit App ────────────────────────────────────────────────────────────
+# ─── Streamlit App 
+from langsmith import traceable
+
+@traceable(name="lynne_question_answering")
+def ask_lynne(question: str) -> dict:
+    return qa_chain.invoke({"question": question})
 
 
-st.set_page_config(page_title="Lynne 🤖", page_icon="🦾")
-st.title("🦾 Lynne – Ask Me Anything About Lewis")
+st.set_page_config(page_title="Lynne Bot", page_icon="🦾")
+st.title("Lynne")
 st.write("Hi, I'm Lynne! Ask me anything about Lewis.")
 
 # Display chat history
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 
-user_query = st.chat_input("Ask something about me...")
+user_query = st.chat_input("Ask something about Lewis...")
 
 if user_query:
-    with st.spinner("Thinking... 🤔"):
-        response = qa_chain.invoke({"question": user_query})
+    with st.spinner("Parsing your input..."):
+        response = ask_lynne(user_query)
         answer = response["answer"]
 
         # Store in chat history

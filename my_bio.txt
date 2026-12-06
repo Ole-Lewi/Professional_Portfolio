@@ -61,7 +61,7 @@ AGENTIC AI PROJECTS:
   Stack: LangChain, FAISS, Cohere, Groq, Streamlit, Render.
   Live: https://professional-portfolio-5.onrender.com
 
-- Janus -- Multi-Agent Code Assistant (In Progress) — A multi-agent, multi-tool system that
+- Janus -- Multi-Agent Code Assistant — A multi-agent, multi-tool system that
   supervises the writing, reviewing, debugging and improvement of code, integrated with
   Human-In-The-Loop(HITL). Operates both online and offline, switching between cloud
   APIs and local models based on connectivity conditions.
